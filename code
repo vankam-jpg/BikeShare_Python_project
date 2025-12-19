@@ -1,0 +1,192 @@
+import time
+import pandas as pd
+import numpy as np
+
+# -------------------- CONSTANTS --------------------
+CITY_DATA = {
+    "chicago": "chicago.csv",
+    "new york city": "new_york_city.csv",
+    "washington": "washington.csv"
+}
+
+MONTHS = ["all", "january", "february", "march", "april", "may", "june"]
+DAYS = ["all", "monday", "tuesday", "wednesday",
+        "thursday", "friday", "saturday", "sunday"]
+
+
+# -------------------- INPUT HANDLING --------------------
+def get_valid_input(prompt, valid_options):
+    """
+    Prompt user until a valid option is entered.
+
+    Args:
+        prompt (str): Input prompt message
+        valid_options (iterable): Allowed input values
+
+    Returns:
+        str: Validated user input
+    """
+    while True:
+        choice = input(prompt).lower()
+        if choice in valid_options:
+            return choice
+        print("Invalid input. Please try again.")
+
+
+def get_filters():
+    """
+    Ask user to specify city, month, and day.
+
+    Returns:
+        tuple: (city, month, day)
+    """
+    print("\n Welcome to the US Bikeshare Analysis Tool \n")
+
+    city = get_valid_input(
+        "Choose city (chicago, new york city, washington): ",
+        CITY_DATA.keys()
+    )
+
+    month = get_valid_input(
+        "Choose month (all, january–june): ",
+        MONTHS
+    )
+
+    day = get_valid_input(
+        "Choose day (all, monday–sunday): ",
+        DAYS
+    )
+
+    print("-" * 50)
+    return city, month, day
+
+
+# -------------------- DATA LOADING --------------------
+def load_data(city, month, day):
+    """
+    Load and filter bikeshare data.
+
+    Returns:
+        pandas.DataFrame
+    """
+    df = pd.read_csv(CITY_DATA[city])
+
+    df["Start Time"] = pd.to_datetime(df["Start Time"])
+    df["month"] = df["Start Time"].dt.month
+    df["day_of_week"] = df["Start Time"].dt.day_name()
+    df["hour"] = df["Start Time"].dt.hour
+
+    if month != "all":
+        df = df[df["month"] == MONTHS.index(month)]
+
+    if day != "all":
+        df = df[df["day_of_week"].str.lower() == day]
+
+    return df
+
+
+# -------------------- RAW DATA DISPLAY --------------------
+def display_raw_data(df):
+    """
+    Display raw data 5 rows at a time upon user request.
+    """
+    index = 0
+    show = input("Would you like to see raw data? (yes/no): ").lower()
+
+    while show == "yes" and index < len(df):
+        print(df.iloc[index:index + 5])
+        index += 5
+        show = input("View next 5 rows? (yes/no): ").lower()
+
+
+# -------------------- STATISTICS --------------------
+def time_stats(df):
+    """Display most frequent travel times."""
+    print("\n TIME STATISTICS")
+    print("Most common month:", df["month"].mode()[0])
+    print("Most common day:", df["day_of_week"].mode()[0])
+    print("Most common hour:", df["hour"].mode()[0])
+    print("-" * 50)
+
+
+def station_stats(df):
+    """Display station statistics."""
+    print("\n STATION STATISTICS")
+    print("Start station:", df["Start Station"].mode()[0])
+    print("End station:", df["End Station"].mode()[0])
+
+    trip = df["Start Station"] + " → " + df["End Station"]
+    print("Most common trip:", trip.mode()[0])
+    print("-" * 50)
+
+
+def trip_duration_stats(df):
+    """Display trip duration statistics."""
+    print("\n TRIP DURATION")
+    print("Total travel time:", df["Trip Duration"].sum())
+    print("Average travel time:", round(df["Trip Duration"].mean(), 2))
+    print("-" * 50)
+
+
+def user_stats(df):
+    """Display user statistics."""
+    print("\n USER STATISTICS")
+    print(df["User Type"].value_counts())
+
+    if "Gender" in df.columns:
+        print("\nGender counts:")
+        print(df["Gender"].value_counts())
+
+    if "Birth Year" in df.columns:
+        print("\nOldest user:", int(df["Birth Year"].min()))
+        print("Youngest user:", int(df["Birth Year"].max()))
+        print("Most common birth year:", int(df["Birth Year"].mode()[0]))
+
+    print("-" * 50)
+
+
+# -------------------- EXTRA ANALYSIS --------------------
+def time_slot_analysis(df):
+    """Analyze busiest time slot."""
+    df["time_slot"] = pd.cut(
+        df["hour"],
+        bins=[0, 6, 12, 18, 24],
+        labels=["Night", "Morning", "Afternoon", "Evening"],
+        right=False
+    )
+
+    print("\n TIME SLOT ANALYSIS")
+    print(df["time_slot"].value_counts())
+    print("Busiest slot:", df["time_slot"].mode()[0])
+    print("-" * 50)
+
+
+def peak_day_hour(df):
+    """Find peak day-hour combination."""
+    combo = df["day_of_week"] + " at " + df["hour"].astype(str) + ":00"
+    print("\n PEAK TIME:", combo.mode()[0])
+    print("-" * 50)
+
+
+# -------------------- MAIN --------------------
+def main():
+    while True:
+        city, month, day = get_filters()
+        df = load_data(city, month, day)
+
+        display_raw_data(df)
+        time_stats(df)
+        station_stats(df)
+        trip_duration_stats(df)
+        user_stats(df)
+        time_slot_analysis(df)
+        peak_day_hour(df)
+
+        if get_valid_input("Restart? (yes/no): ", ["yes", "no"]) == "no":
+            print("\n Thank you for using the Bikeshare Analysis Tool!")
+            break
+
+
+if __name__ == "__main__":
+    main()
+
